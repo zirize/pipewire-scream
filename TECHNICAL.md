@@ -274,6 +274,9 @@ Sender -> receiver:
   from the sink while receivers are connected, that was the user's choice: the remembered one is
   dropped and nothing is restored, until the next *connect* (a fresh press on the receiver, even
   from one already connected) moves it here again. Up to 4 receivers are tracked, by instance id.
+  A *connect* or *disconnect* also drops entries from the same address under another instance
+  id: that receiver was killed without a disconnect (crash, reinstall) and started again, and
+  its ghost would otherwise block the restore forever.
 - State lives only in memory: a module restart starts at the configured address, nobody connected.
 
 ### Threads

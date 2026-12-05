@@ -13,6 +13,8 @@ All notable changes to the PipeWire Scream Sender module will be documented in t
   the default output; when the last one *disconnects*, the previous default is restored, unless
   the user moved it by hand meanwhile. A later *connect* (also from a receiver already
   connected) moves the default back to the sink. Format in TECHNICAL.md "Control protocol".
+  A *connect* or *disconnect* drops stale entries left at the same address by a receiver that
+  was killed without disconnecting, so they cannot block the restore.
 
   The RT thread only gains one atomic load per buffer (the destination); all parsing, logging
   and metadata work stays on the main loop. A second instance on the same host cannot bind the

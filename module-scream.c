@@ -1081,10 +1081,30 @@ static int connected_find(struct scream_sink_data *data, uint32_t instance)
     return -1;
 }
 
+/* Drop entries from the same address under another instance id: the same phone whose app was
+ * killed without a disconnect (crash, reinstall, force stop) and started again. Without this
+ * such a ghost stays in the set forever and the output is never restored. */
+static void connected_drop_ghosts(struct scream_sink_data *data, uint32_t instance,
+                                  const struct sockaddr_in *from)
+{
+    char a[32];
+    for (int i = 0; i < data->n_connected;) {
+        if (data->connected[i].instance != instance &&
+            data->connected[i].addr.sin_addr.s_addr == from->sin_addr.s_addr) {
+            data->connected[i] = data->connected[--data->n_connected];
+            pw_log_info("control: dropped a stale entry from %s, %d now",
+                        addr_str(from, a, sizeof(a)), data->n_connected);
+        } else {
+            i++;
+        }
+    }
+}
+
 static void auto_connect(struct scream_sink_data *data, uint32_t instance,
                          const struct sockaddr_in *from, const char *dev)
 {
     char a[32];
+    connected_drop_ghosts(data, instance, from);
     int i = connected_find(data, instance);
 
     if (i >= 0) {
@@ -1120,12 +1140,16 @@ static void auto_disconnect(struct scream_sink_data *data, uint32_t instance,
                             const struct sockaddr_in *from)
 {
     char a[32];
+    int before = data->n_connected;
+    connected_drop_ghosts(data, instance, from);
     int i = connected_find(data, instance);
 
-    if (i < 0) {
+    if (i < 0 && data->n_connected == before) {
         return;                              /* repeat of a disconnect we already handled */
     }
-    data->connected[i] = data->connected[--data->n_connected];
+    if (i >= 0) {
+        data->connected[i] = data->connected[--data->n_connected];
+    }
     pw_log_info("control: disconnected %s, %d left", addr_str(from, a, sizeof(a)),
                 data->n_connected);
     if (data->n_connected > 0) {
